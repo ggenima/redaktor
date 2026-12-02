@@ -203,3 +203,222 @@ public class CrossingSignal {
         g.fillOval(x - 12, y + 34, 24, 20);
     }
 }
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+main
+package org.example;
+
+import javax.swing.SwingUtilities;
+import org.example.view.MyFrame;
+
+public class Main {
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> {
+            MyFrame frame = new MyFrame();
+            frame.setVisible(true);
+        });
+    }
+}
+
+controller 
+package org.example.controller;
+
+import org.example.model.Train;
+import org.example.view.MyPanel;
+
+import javax.swing.Timer;
+
+public class Controller {
+    private final MyPanel panel;
+    private final Timer timer;
+    public Controller(MyPanel panel) {
+        this.panel = panel;
+        this.timer = new Timer(35, e -> tick());
+    }
+    public void start() {
+        timer.start();
+    }
+    private void tick() {
+        Train train = panel.getTrain();
+        train.move(4);
+
+        if (train.getX() > panel.getWidth()) {
+            train.setX(-Train.WIDTH);
+        }
+        panel.getSignal().update(
+                train.getX(),
+                Train.WIDTH,
+                panel.getWidth() / 2,
+                timer.getDelay()
+        );
+        panel.repaint();
+    }}
+
+
+
+MyFrame 
+package org.example.view;
+
+import org.example.controller.Controller;
+
+import java.awt.BorderLayout;
+import javax.swing.JButton;
+import javax.swing.JFrame;
+import javax.swing.JPanel;
+
+public class MyFrame extends JFrame {
+    private final MyPanel myPanel;
+    private final JButton startButton;
+    private final Controller controller;
+
+    public MyFrame() {
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setSize(900, 520);
+        setLocationRelativeTo(null);
+
+        myPanel = new MyPanel();
+        add(myPanel, BorderLayout.CENTER);
+
+        controller = new Controller(myPanel);
+
+        startButton = new JButton("Старт");
+        JPanel buttons = new JPanel();
+        buttons.add(startButton);
+        add(buttons, BorderLayout.SOUTH);
+
+        startButton.addActionListener(e -> {
+            controller.start();
+            startButton.setEnabled(false);
+        });
+    }
+}
+
+
+MyPanel
+
+package org.example.view;
+
+import org.example.model.CrossingSignal;
+import org.example.model.Train;
+
+import java.awt.Color;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import javax.swing.JPanel;
+
+public class MyPanel extends JPanel {
+    private final Train train;
+    private final CrossingSignal signal;
+
+    public MyPanel() {
+        train = new Train(-Train.WIDTH);
+        signal = new CrossingSignal();
+    }
+
+    public Train getTrain() {
+        return train;
+    }
+
+    public CrossingSignal getSignal() {
+        return signal;
+    }
+
+    @Override
+    protected void paintComponent(Graphics graphics) {
+        super.paintComponent(graphics);
+        Graphics2D g = (Graphics2D) graphics;
+        int width = getWidth();
+        int height = getHeight();
+        int crossingX = width / 2;
+        int trackY = height * 2 / 3;
+        int roadWidth = 130;
+
+
+        g.setColor(new Color(75, 75, 75));
+        g.fillRect(crossingX - roadWidth / 2, 0, roadWidth, height);
+
+
+        g.setColor(new Color(65, 65, 65));
+        g.fillRect(0, trackY - 8, width, 16);
+
+        train.draw(g, trackY - 8);
+        signal.draw(g, crossingX + roadWidth / 2 + 35, trackY - 90);
+    }
+}
+
+
+Train
+package org.example.model;
+
+import java.awt.Color;
+import java.awt.Graphics2D;
+
+public class Train {
+    public static final int WIDTH = 150;
+    private int x;
+
+    public Train(int startX) {
+        x = startX;
+    }
+
+    public int getX() {
+        return x;
+    }
+
+    public void setX(int newX) {
+        x = newX;
+    }
+
+    public void move(int distance) {
+        x += distance;
+    }
+
+    public void draw(Graphics2D g, int railY) {
+        g.setColor(new Color(40, 110, 180));
+        g.fillRect(x, railY - 45, WIDTH, 37);
+    }
+}
+
+
+
+signal
+package org.example.model;
+
+import java.awt.Color;
+import java.awt.Graphics2D;
+
+public class CrossingSignal {
+    private boolean trainNearby;
+    private boolean redOn;
+    private int blinkCounter;
+
+    public void update(int trainX, int trainWidth, int crossingX, int delay) {
+        int warningDistance = 160;
+        int roadClearDistance = 70;
+        trainNearby = trainX + trainWidth > crossingX - warningDistance
+                && trainX < crossingX + roadClearDistance;
+
+        if (trainNearby) {
+            blinkCounter += delay;
+            if (blinkCounter >= 350) {
+                redOn = !redOn;
+                blinkCounter = 0;
+            }
+        } else {
+            blinkCounter = 0;
+            redOn = false;
+        }
+    }
+
+
+    public void draw(Graphics2D g, int x, int y) {
+        // Верхний круг — красный (мигает, когда поезд близко).
+        g.setColor(trainNearby && redOn ? Color.RED : new Color(100, 30, 30));
+        g.fillOval(x - 12, y + 7, 24, 24);
+
+        // Нижний круг — зелёный (горит, когда поезда нет).
+        g.setColor(trainNearby ? new Color(35, 35, 35) : new Color(45, 210, 75));
+        g.fillOval(x - 12, y + 34, 24, 20);
+    }
+}
